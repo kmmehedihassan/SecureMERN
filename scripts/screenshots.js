@@ -104,6 +104,9 @@ async function main() {
     await page.goto(BASE);
     await page.getByRole('heading', { name: /Authentication done right/ }).waitFor();
     await shot(page, '01-home');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await shot(page, '16-home-dark');
+    await page.emulateMedia({ colorScheme: 'light' });
 
     // ── Registration wizard ────────────────────────────────────────────────
     await page.getByRole('link', { name: /Create a free account/ }).click();
@@ -188,6 +191,10 @@ async function main() {
     await shot(page, '13-login');
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByRole('heading', { name: 'Two-factor authentication' }).waitFor();
+    await page.getByRole('button', { name: /Use a recovery code/ }).click();
+    await page.getByLabel('Recovery code').fill('a1b2c-');
+    await shot(page, '17-login-recovery-code');
+    await page.getByRole('button', { name: /Use your authenticator app instead/ }).click();
     await page.getByLabel('Digit 1 of 6').pressSequentially('000000');
     await page.getByText('That code is incorrect').waitFor();
     await shot(page, '14-login-2fa-error');
@@ -201,6 +208,14 @@ async function main() {
     await page.getByText(/locked for 15 more minutes/).waitFor();
     await shot(page, '15-account-locked');
     console.log('  ✓ account lockout');
+
+    // Password reset request (page is reachable even without SMTP configured)
+    await page.goto(`${BASE}/forgot-password`);
+    await page.getByLabel('Email').fill(EMAIL);
+    await page.getByRole('button', { name: 'Send reset link' }).click();
+    await page.getByRole('heading', { name: 'Check your inbox' }).waitFor();
+    await shot(page, '18-forgot-password');
+    console.log('  ✓ forgot password');
     await ctx.close();
 
     assert(errors.length === 0, `no page errors (got: ${errors.join('; ')})`);

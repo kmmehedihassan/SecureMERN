@@ -41,7 +41,11 @@ brute-force protection and a security dashboard. It deploys free on Render with 
 
 ### Landing page
 
-<img src="docs/screenshots/01-home.png" alt="Landing page with hero, call to action and feature cards" width="900" />
+Visitors see what the app does before signing up. It comes in light and dark themes; use the toggle in the header or follow your system setting.
+
+| Light | Dark |
+| :---: | :---: |
+| <img src="docs/screenshots/01-home.png" alt="Landing page in light mode with hero, call to action and feature cards" /> | <img src="docs/screenshots/16-home-dark.png" alt="Landing page in dark mode" /> |
 
 ### Sign-up wizard
 
@@ -55,9 +59,15 @@ Account details are entered first, with a live strength meter and checklist. Wea
 
 Password first, then a 6-digit code typed into six separate boxes. Pasting or the phone's one-time-code autofill fills all six, and the form submits automatically. A recovery code can be used instead. After 5 failed attempts the account locks for 15 minutes.
 
-| Password | Authenticator code | Lockout |
+| 1 · Password | 2 · Authenticator code | Lost your phone? Recovery code |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/13-login.png" alt="Sign-in form" /> | <img src="docs/screenshots/14-login-2fa-error.png" alt="Two-factor step with incorrect-code error" /> | <img src="docs/screenshots/15-account-locked.png" alt="Account locked message" /> |
+| <img src="docs/screenshots/13-login.png" alt="Sign-in form with email and password" /> | <img src="docs/screenshots/14-login-2fa-error.png" alt="Two-factor step showing an incorrect-code error" /> | <img src="docs/screenshots/17-login-recovery-code.png" alt="Signing in with a single-use recovery code" /> |
+
+| Too many wrong attempts | Forgot password |
+| :---: | :---: |
+| <img src="docs/screenshots/15-account-locked.png" alt="Account locked for 15 minutes after repeated failures" /> | <img src="docs/screenshots/18-forgot-password.png" alt="Password reset email sent confirmation" /> |
+
+The forgot-password page always gives the same answer, so it never reveals whether an email is registered. The reset link expires after 30 minutes, and a new password still needs your authenticator code to sign in.
 
 ### Dashboard
 
