@@ -14,6 +14,7 @@ brute-force protection and a security dashboard. It deploys free on Render with 
 ![React 19](https://img.shields.io/badge/react-19-61DAFB?logo=react&logoColor=black)
 ![Express 5](https://img.shields.io/badge/express-5-000000?logo=express)
 ![MongoDB](https://img.shields.io/badge/mongodb-8-47A248?logo=mongodb&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 <img src="docs/screenshots/05-dashboard.png" alt="SecureMERN dashboard showing security score, sign-in activity chart, recent attempts and signed-in devices" width="900" />
 
@@ -32,6 +33,7 @@ brute-force protection and a security dashboard. It deploys free on Render with 
 - [API reference](#api-reference)
 - [Project layout](#project-layout)
 - [Security notes](#security-notes)
+- [License](#license)
 
 ## Screenshots
 
@@ -265,3 +267,7 @@ Dockerfile              portable single-image deployment
 - Registration returns `409` for an existing email, a small enumeration risk accepted for clearer UX. Sign-in, password reset and response timing don't reveal whether an account exists.
 - Like most major providers, step 2 of sign-in only happens after a correct password, so a wrong code tells an attacker the password was right. Lockout and rate limits bound the impact, and the attempt is logged on the dashboard and emailed to the user (if SMTP is set).
 - If you host the client on a different domain from the API, set `CORS_ORIGINS` to that origin and `COOKIE_SAMESITE=none` (HTTPS required). The single-origin default is safer.
+
+## License
+
+[MIT](LICENSE) © 2026 Mehedi
