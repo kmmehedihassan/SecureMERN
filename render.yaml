@@ -1,0 +1,30 @@
+# Render Blueprint: one free web service that serves both the API and the
+# built React app (same origin → no CORS and strict SameSite cookies).
+# Database: a free MongoDB Atlas M0 cluster (paste its URI when prompted).
+services:
+  - type: web
+    name: securemern
+    runtime: node
+    plan: free
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGO_URI
+        sync: false # prompted on first deploy
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true # back this up: changing it invalidates every user's 2FA
+      # Optional: enable password-reset emails
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false

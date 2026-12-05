@@ -1,21 +1,21 @@
-# Python
+# Dependencies & builds
+node_modules/
+client/dist/
+coverage/
+
+# Secrets – never commit real environment files
+.env
+.env.*
+!.env.example
+
+# Python / load-test output
 __pycache__/
 *.py[cod]
-*.pyo
-
-# macOS
-.DS_Store
-
-# Locust reports
-locust-report_*
-locust-report*.csv
-
-# Node/npm
-node_modules/
-package-lock.json
-
-# Virtualenv
 .venv*/
+locust_report*
 
-# Editor swap files
+# OS / editor
+.DS_Store
 *~
+.vscode/
+.idea/
