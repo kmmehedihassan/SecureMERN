@@ -1,18 +1,22 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @layer base {
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; color-scheme: light; scroll-behavior: smooth; }
+  html.dark { color-scheme: dark; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   body { @apply bg-slate-50 text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-200; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-indigo-500; }
 }
 
 @utility card {
-  @apply rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900;
+  @apply rounded-2xl border border-slate-200 bg-white p-6 shadow-sm shadow-slate-900/[0.03] dark:border-slate-800 dark:bg-slate-900;
 }
 
 @utility input {
@@ -50,3 +54,14 @@
 @keyframes fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .animate-fade-up { animation: fade-up .35s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .animate-fade-up { animation: none; } }
+
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+.animate-toast-in { animation: toast-in .2s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .animate-toast-in { animation: none; } }
+
+dialog::backdrop { background: rgb(15 23 42 / .55); backdrop-filter: blur(2px); }
+
+@media print {
+  header, footer, nav, .no-print { display: none !important; }
+  .print-only { display: block !important; }
+}

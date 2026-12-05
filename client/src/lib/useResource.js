@@ -15,6 +15,9 @@ export function useResource(path) {
     return () => { cancelled = true; };
   }, [path, version]);
 
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  const reload = useCallback(() => {
+    setState((s) => ({ ...s, loading: true }));
+    setVersion((v) => v + 1);
+  }, []);
   return { ...state, reload };
 }

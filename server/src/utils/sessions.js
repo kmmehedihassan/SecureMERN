@@ -55,7 +55,7 @@ async function rotateSession(req, res, presentedToken, loadUser) {
         ...clientInfo(req),
       },
     },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!session) {
     await Session.deleteOne({ previousTokenHash: hash }); // reuse detected → revoke

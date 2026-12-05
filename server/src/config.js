@@ -42,6 +42,8 @@ const config = {
   bcryptRounds: isTest ? 4 : 12,
   maxFailedLogins: 5,
   lockoutMs: 15 * 60 * 1000,
+  mfaTokenTtlSec: 5 * 60,
+  pwnedCheck: env.PWNED_CHECK ? env.PWNED_CHECK === 'true' : !isTest,
   rateLimit: env.RATE_LIMIT_ENABLED ? env.RATE_LIMIT_ENABLED === 'true' : !isTest,
   smtp: env.SMTP_HOST
     ? {
