@@ -1,6 +1,7 @@
 'use strict';
 const express = require('express');
 const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
 const { body } = require('express-validator');
 const config = require('../config');
 const User = require('../models/User');
@@ -10,12 +11,14 @@ const { validate, rules } = require('../middleware/validate');
 const { encrypt, decrypt, sha256, randomToken } = require('../utils/crypto');
 const totp = require('../utils/totp');
 const { sendMail } = require('../utils/mailer');
+const { notify } = require('../utils/notify');
 const { COOKIE_NAME, startSession, rotateSession, clearRefreshCookie, clientInfo } = require('../utils/sessions');
 
 // Pre-computed hash so unknown e-mails cost the same time as known ones,
 // preventing account enumeration through response timing.
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', config.bcryptRounds);
-const INVALID_LOGIN = 'Invalid email, password or authentication code';
+const INVALID_LOGIN = 'Incorrect email or password.';
+const MFA_JWT = { issuer: config.appName, audience: 'securemern-mfa' };
 
 module.exports = function authRouter({ authLimiter }) {
   const router = express.Router();
@@ -43,73 +46,132 @@ module.exports = function authRouter({ authLimiter }) {
     return res.status(201).json({ message: 'Account created', twoFAUri: uri, secret, recoveryCodes: recovery.codes });
   });
 
-  // ── Login: email + password + TOTP (or a recovery code) ────────────────────
-  router.post('/login', authLimiter, rules.email(), rules.password(), rules.code(), validate, async (req, res) => {
-    const { email, password, code } = req.body;
-    const user = await User.findOne({ email });
-    const record = (success, reason, method) =>
-      LoginEvent.create({ user: user._id, success, reason, method, ...clientInfo(req) });
+  // ── Login ──────────────────────────────────────────────────────────────────
+  // Step 1: POST /login {email, password}        → { mfaRequired, mfaToken }
+  // Step 2: POST /login/mfa {mfaToken, code}     → { accessToken, user } + cookie
+  // API clients may also send {email, password, code} in one request.
 
-    if (!user) {
-      await bcrypt.compare(password, DUMMY_HASH);
-      return res.status(401).json({ message: INVALID_LOGIN });
-    }
-    if (user.isLocked()) {
-      await record(false, 'locked');
-      const minutes = Math.ceil((user.lockUntil - Date.now()) / 60000);
-      return res.status(423).json({ message: `Account temporarily locked. Try again in ${minutes} minute(s).` });
-    }
+  const record = (req, user, success, reason, method) =>
+    LoginEvent.create({ user: user._id, success, reason, method, ...clientInfo(req) });
 
-    const passwordOk = await bcrypt.compare(password, user.passwordHash);
+  async function registerFailure(req, user, reason) {
+    const attempts = user.failedLoginAttempts + 1;
+    const lock = attempts >= config.maxFailedLogins;
+    await User.updateOne(
+      { _id: user._id },
+      lock
+        ? { $set: { failedLoginAttempts: 0, lockUntil: new Date(Date.now() + config.lockoutMs) } }
+        : { $set: { failedLoginAttempts: attempts } },
+    );
+    await record(req, user, false, reason);
+  }
+
+  function lockedResponse(res, user) {
+    const minutes = Math.ceil((user.lockUntil - Date.now()) / 60000);
+    return res.status(423).json({
+      message: `Too many failed attempts. Your account is locked for ${minutes} more minute${minutes === 1 ? '' : 's'}.`,
+      code: 'ACCOUNT_LOCKED',
+      retryAfter: minutes * 60,
+    });
+  }
+
+  /** Verify the second factor, then open a session. */
+  async function completeLogin(req, res, user, code) {
     let method = null;
-    let update = {};
-    if (passwordOk) {
-      if (totp.looksLikeRecoveryCode(code)) {
-        const hash = totp.hashRecoveryCode(code);
-        if (user.recoveryCodeHashes.includes(hash)) {
-          method = 'recovery';
-          update = { $pull: { recoveryCodeHashes: hash } };
-        }
-      } else {
-        const step = totp.verifyCode(decrypt(user.totpSecret), code, user.totpLastStep);
-        if (step !== null) {
-          method = 'totp';
-          update = { $set: { totpLastStep: step } };
-        }
+    let update;
+    let guard;
+    if (totp.looksLikeRecoveryCode(code)) {
+      const hash = totp.hashRecoveryCode(code);
+      if (user.recoveryCodeHashes.includes(hash)) {
+        method = 'recovery';
+        update = { $pull: { recoveryCodeHashes: hash }, $set: { failedLoginAttempts: 0 } };
+        guard = { recoveryCodeHashes: hash };
+      }
+    } else {
+      const step = totp.verifyCode(decrypt(user.totpSecret), code, user.totpLastStep);
+      if (step !== null) {
+        method = 'totp';
+        update = { $set: { totpLastStep: step, failedLoginAttempts: 0 } };
+        guard = { $or: [{ totpLastStep: { $exists: false } }, { totpLastStep: { $lt: step } }] };
       }
     }
 
-    if (!method) {
-      const attempts = user.failedLoginAttempts + 1;
-      const lock = attempts >= config.maxFailedLogins;
-      await User.updateOne(
-        { _id: user._id },
-        lock
-          ? { $set: { failedLoginAttempts: 0, lockUntil: new Date(Date.now() + config.lockoutMs) } }
-          : { $set: { failedLoginAttempts: attempts } },
-      );
-      await record(false, passwordOk ? '2fa' : 'password');
-      return res.status(401).json({ message: INVALID_LOGIN });
-    }
-
     // Atomic update guards against two concurrent logins using the same code.
-    const guard = method === 'recovery'
-      ? { recoveryCodeHashes: totp.hashRecoveryCode(code) }
-      : { $or: [{ totpLastStep: { $exists: false } }, { totpLastStep: { $lt: update.$set.totpLastStep } }] };
-    const fresh = await User.findOneAndUpdate(
-      { _id: user._id, ...guard },
-      { ...update, $set: { ...(update.$set || {}), failedLoginAttempts: 0 }, $unset: { lockUntil: 1 } },
-      { new: true },
-    );
+    const fresh = method
+      && (await User.findOneAndUpdate({ _id: user._id, ...guard }, { ...update, $unset: { lockUntil: 1 } }, { returnDocument: 'after' }));
     if (!fresh) {
-      await record(false, '2fa');
-      return res.status(401).json({ message: INVALID_LOGIN });
+      await registerFailure(req, user, '2fa');
+      return res.status(401).json({ message: 'That code is incorrect or has already been used.', code: 'INVALID_CODE' });
     }
 
-    await record(true, undefined, method);
+    const { ip } = clientInfo(req);
+    const knownDevice = await LoginEvent.exists({ user: user._id, success: true, ip });
+    await record(req, fresh, true, undefined, method);
+    if (!knownDevice) notify(fresh, 'newDevice', clientInfo(req));
+    if (method === 'recovery') notify(fresh, 'recoveryCodeUsed', { remaining: fresh.recoveryCodeHashes.length });
+
     const result = await startSession(req, res, fresh);
     return res.json({ ...result, usedRecoveryCode: method === 'recovery' });
-  });
+  }
+
+  router.post(
+    '/login',
+    authLimiter,
+    rules.email(),
+    rules.password(),
+    body('code').optional().isString().trim().isLength({ max: 20 }),
+    validate,
+    async (req, res) => {
+      const { email, password, code } = req.body;
+      const user = await User.findOne({ email });
+      if (!user) {
+        await bcrypt.compare(password, DUMMY_HASH);
+        return res.status(401).json({ message: INVALID_LOGIN, code: 'INVALID_CREDENTIALS' });
+      }
+      if (user.isLocked()) {
+        await record(req, user, false, 'locked');
+        return lockedResponse(res, user);
+      }
+      if (!(await bcrypt.compare(password, user.passwordHash))) {
+        await registerFailure(req, user, 'password');
+        return res.status(401).json({ message: INVALID_LOGIN, code: 'INVALID_CREDENTIALS' });
+      }
+      if (code) return completeLogin(req, res, user, code);
+
+      const mfaToken = jwt.sign({ purpose: 'mfa', pwd: user.passwordChangedAt.getTime() }, config.jwtSecret, {
+        ...MFA_JWT,
+        subject: user._id.toString(),
+        expiresIn: config.mfaTokenTtlSec,
+        algorithm: 'HS256',
+      });
+      return res.json({ mfaRequired: true, mfaToken, expiresIn: config.mfaTokenTtlSec });
+    },
+  );
+
+  router.post(
+    '/login/mfa',
+    authLimiter,
+    body('mfaToken').isString().isLength({ min: 20, max: 1000 }).withMessage('Sign-in session expired'),
+    rules.code(),
+    validate,
+    async (req, res) => {
+      let payload;
+      try {
+        payload = jwt.verify(req.body.mfaToken, config.jwtSecret, { ...MFA_JWT, algorithms: ['HS256'] });
+      } catch {
+        payload = null;
+      }
+      const user = payload?.purpose === 'mfa' && (await User.findById(payload.sub));
+      if (!user || user.passwordChangedAt.getTime() !== payload.pwd) {
+        return res.status(401).json({ message: 'Your sign-in session expired. Please enter your password again.', code: 'MFA_EXPIRED' });
+      }
+      if (user.isLocked()) {
+        await record(req, user, false, 'locked');
+        return lockedResponse(res, user);
+      }
+      return completeLogin(req, res, user, req.body.code);
+    },
+  );
 
   // ── Refresh (rotating, reuse-detecting) ─────────────────────────────────────
   router.post('/refresh', async (req, res) => {
@@ -177,6 +239,7 @@ module.exports = function authRouter({ authLimiter }) {
       user.lockUntil = undefined;
       await user.save();
       await Session.deleteMany({ user: user._id }); // sign out everywhere
+      notify(user, 'passwordChanged');
       return res.json({ message: 'Password updated. Please sign in.' });
     },
   );

@@ -33,3 +33,14 @@ export function passwordScore(pw = '') {
   if (new Set(pw.toLowerCase()).size < 5) score = Math.min(score, 1);
   return Math.min(score, 4);
 }
+
+/** Guidance checklist shown under new-password fields. */
+export function passwordChecks(pw = '', email = '') {
+  const local = String(email).split('@')[0].toLowerCase();
+  return [
+    [pw.length >= 10, 'At least 10 characters'],
+    [new Set(pw.toLowerCase()).size >= 4, 'Not too repetitive'],
+    [/[^A-Za-z]/.test(pw) || pw.length >= 16, 'A number or symbol (or 16+ chars)'],
+    [!(local.length >= 4 && pw.toLowerCase().includes(local)), "Doesn't contain your email"],
+  ];
+}

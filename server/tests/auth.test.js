@@ -79,17 +79,40 @@ describe('login', () => {
     expect(cookie).toMatch(/Path=\/api\/auth/);
   });
 
-  it('uses one generic error for wrong password, wrong code and unknown user', async () => {
+  it('does not reveal whether an email is registered', async () => {
     const code = await h.codeFor('alice@example.com');
-    const bad = [
-      { email: 'alice@example.com', password: 'wrong-password-1', code },
-      { email: 'alice@example.com', password: h.PASSWORD, code: '000000' },
-      { email: 'nobody@example.com', password: h.PASSWORD, code },
-    ];
-    for (const body of bad) {
-      const res = await request(app).post('/api/auth/login').send(body).expect(401);
-      expect(res.body.message).toBe('Invalid email, password or authentication code');
-    }
+    const wrongPw = await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: 'wrong-password-1', code }).expect(401);
+    const unknown = await request(app).post('/api/auth/login').send({ email: 'nobody@example.com', password: h.PASSWORD, code }).expect(401);
+    expect(wrongPw.body).toEqual(unknown.body);
+    const badCode = await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: h.PASSWORD, code: '000000' }).expect(401);
+    expect(badCode.body.code).toBe('INVALID_CODE');
+  });
+
+  it('supports two-step login: password, then code', async () => {
+    const step1 = await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: h.PASSWORD }).expect(200);
+    expect(step1.body).toMatchObject({ mfaRequired: true, expiresIn: 300 });
+    expect(step1.headers['set-cookie']).toBeUndefined();
+    await request(app).post('/api/auth/login/mfa').send({ mfaToken: step1.body.mfaToken, code: '000000' }).expect(401);
+    const step2 = await request(app)
+      .post('/api/auth/login/mfa')
+      .send({ mfaToken: step1.body.mfaToken, code: await h.codeFor('alice@example.com') })
+      .expect(200);
+    expect(step2.body.accessToken).toBeTruthy();
+    expect(step2.headers['set-cookie'][0]).toMatch(/^refresh_token=/);
+  });
+
+  it('rejects forged or stale MFA tokens', async () => {
+    const jwt = require('jsonwebtoken');
+    const code = await h.codeFor('alice@example.com');
+    const user = await User.findOne();
+    // An access-token-shaped JWT must not be accepted as an MFA token.
+    const forged = jwt.sign({ purpose: 'mfa' }, 'some-other-secret-value-0123456789abcdef', { subject: user.id });
+    const res = await request(app).post('/api/auth/login/mfa').send({ mfaToken: forged, code }).expect(401);
+    expect(res.body.code).toBe('MFA_EXPIRED');
+    // Changing the password invalidates in-flight MFA tokens.
+    const step1 = await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: h.PASSWORD });
+    await User.updateOne({ _id: user._id }, { passwordChangedAt: new Date(Date.now() + 1000) });
+    await request(app).post('/api/auth/login/mfa').send({ mfaToken: step1.body.mfaToken, code }).expect(401);
   });
 
   it('rejects a replayed TOTP code', async () => {
@@ -114,7 +137,8 @@ describe('login', () => {
     for (let i = 0; i < 5; i += 1) await request(app).post('/api/auth/login').send(body).expect(401);
     const good = { email: 'alice@example.com', password: h.PASSWORD, code: await h.codeFor('alice@example.com') };
     const res = await request(app).post('/api/auth/login').send(good).expect(423);
-    expect(res.body.message).toMatch(/locked/);
+    expect(res.body).toMatchObject({ code: 'ACCOUNT_LOCKED' });
+    expect(res.body.message).toMatch(/locked for 15 more minutes/);
   });
 
   it('records successful and failed attempts in activity', async () => {

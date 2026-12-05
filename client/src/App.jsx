@@ -1,55 +1,69 @@
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Route, Routes } from 'react-router';
 import { AuthProvider } from './lib/auth';
+import { ToastProvider } from './lib/toast';
 import NavBar from './components/NavBar';
-import { GuestOnly, RequireAuth } from './components/RouteGuards';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
-import Dashboard from './pages/Dashboard';
-import Security from './pages/Security';
+import ErrorBoundary from './components/ErrorBoundary';
+import { FullPageSpinner, GuestOnly, RequireAuth } from './components/RouteGuards';
 
-function NotFound() {
+// Route-level code splitting keeps the first load small.
+const Home = lazy(() => import('./pages/Home'));
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Security = lazy(() => import('./pages/Security'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+
+function Footer() {
   return (
-    <main className="mx-auto max-w-md px-4 py-24 text-center">
-      <p className="text-5xl font-bold text-indigo-600">404</p>
-      <p className="mt-2 text-slate-500">That page doesn&apos;t exist.</p>
-      <Link to="/" className="link mt-6 inline-block">Go home</Link>
-    </main>
+    <footer className="border-t border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800">
+      <p>
+        SecureMERN · TOTP two-factor authentication · rotating sessions ·{' '}
+        <a className="hover:text-slate-800 hover:underline dark:hover:text-slate-300" href="https://github.com/kmmehedihassan/SecureMERN" rel="noreferrer" target="_blank">Source on GitHub</a>
+      </p>
+    </footer>
   );
 }
 
 export function AppRoutes() {
   return (
-    <>
+    <div className="flex min-h-screen flex-col">
       <NavBar />
-      <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route element={<GuestOnly />}>
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-        </Route>
-        <Route path="/reset-password" element={<ResetPassword />} />
-        <Route element={<RequireAuth />}>
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/security" element={<Security />} />
-        </Route>
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-      <footer className="py-8 text-center text-xs text-slate-400">
-        SecureMERN · TOTP 2FA · rotating sessions · <a className="hover:underline" href="https://github.com/kmmehedihassan/SecureMERN">source</a>
-      </footer>
-    </>
+      <div className="flex-1">
+        <ErrorBoundary>
+          <Suspense fallback={<FullPageSpinner />}>
+            <Routes>
+              <Route element={<GuestOnly />}>
+                <Route path="/" element={<Home />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+              </Route>
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route element={<RequireAuth />}>
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/security" element={<Security />} />
+              </Route>
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
+      </div>
+      <Footer />
+    </div>
   );
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
-    </AuthProvider>
+    <ToastProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </AuthProvider>
+    </ToastProvider>
   );
 }

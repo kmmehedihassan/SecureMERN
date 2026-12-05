@@ -5,6 +5,7 @@ const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
+const compression = require('compression');
 const { rateLimit } = require('express-rate-limit');
 const mongoose = require('mongoose');
 const config = require('./config');
@@ -58,6 +59,7 @@ function createApp({ rateLimit: rateLimitEnabled = config.rateLimit, clientDist 
     );
   }
 
+  app.use(compression());
   app.use(express.json({ limit: '10kb' }));
   app.use(cookieParser());
 
@@ -73,7 +75,7 @@ function createApp({ rateLimit: rateLimitEnabled = config.rateLimit, clientDist 
     res.json({
       status: 'ok',
       db: mongoose.connection.readyState === 1 ? 'up' : 'down',
-      features: { passwordReset: isEmailEnabled() },
+      features: { passwordReset: isEmailEnabled(), emailAlerts: isEmailEnabled() },
     });
   });
   app.use('/api', apiLimiter);

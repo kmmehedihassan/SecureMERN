@@ -1,5 +1,6 @@
 'use strict';
 const { validationResult, body } = require('express-validator');
+const { isPwnedPassword } = require('../utils/pwned');
 
 // A short deny-list of the most common passwords that pass the length rule.
 const COMMON_PASSWORDS = new Set([
@@ -36,6 +37,13 @@ const rules = {
         if (COMMON_PASSWORDS.has(lower)) throw new Error('This password is too common');
         if (local.length >= 4 && lower.includes(local)) throw new Error('Password must not contain your email name');
         if (new Set(lower).size < 4) throw new Error('Password is too repetitive');
+        return true;
+      })
+      .bail()
+      .custom(async (value) => {
+        if (await isPwnedPassword(value)) {
+          throw new Error('This password has appeared in a data breach. Please choose a different one.');
+        }
         return true;
       }),
   password: (field = 'password') =>

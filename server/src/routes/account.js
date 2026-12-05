@@ -12,6 +12,7 @@ const { encrypt, decrypt } = require('../utils/crypto');
 const totp = require('../utils/totp');
 const { clearRefreshCookie } = require('../utils/sessions');
 const { HttpError } = require('../utils/httpError');
+const { notify } = require('../utils/notify');
 
 const PENDING_TOTP_TTL_MS = 10 * 60 * 1000;
 
@@ -88,6 +89,7 @@ module.exports = function accountRouter({ sensitiveLimiter }) {
       user.passwordChangedAt = new Date();
       await user.save();
       const { deletedCount } = await Session.deleteMany({ user: user._id, _id: { $ne: req.sessionId } });
+      notify(user, 'passwordChanged');
       res.json({ message: 'Password changed', revokedSessions: deletedCount });
     },
   );
@@ -119,7 +121,8 @@ module.exports = function accountRouter({ sensitiveLimiter }) {
     user.pendingTotpExpires = undefined;
     user.recoveryCodeHashes = recovery.hashes;
     await user.save();
-    res.json({ message: 'Authenticator updated', recoveryCodes: recovery.codes });
+    notify(user, 'authenticatorChanged');
+    res.json({ message: 'Authenticator updated', recoveryCodes: recovery.codes, user: user.toPublic() });
   });
 
   router.post('/recovery-codes', sensitiveLimiter, rules.password(), validate, async (req, res) => {
@@ -128,7 +131,7 @@ module.exports = function accountRouter({ sensitiveLimiter }) {
     const recovery = totp.newRecoveryCodes();
     user.recoveryCodeHashes = recovery.hashes;
     await user.save();
-    res.json({ recoveryCodes: recovery.codes });
+    res.json({ recoveryCodes: recovery.codes, user: user.toPublic() });
   });
 
   // ── Delete account (GDPR-style erase) ──────────────────────────────────────
