@@ -45,6 +45,15 @@ const config = {
   mfaTokenTtlSec: 5 * 60,
   pwnedCheck: env.PWNED_CHECK ? env.PWNED_CHECK === 'true' : !isTest,
   rateLimit: env.RATE_LIMIT_ENABLED ? env.RATE_LIMIT_ENABLED === 'true' : !isTest,
+  // Email over Brevo's HTTPS API (free 300/day). Preferred on hosts such as
+  // Render's free plan that block outbound SMTP ports.
+  brevo: env.BREVO_API_KEY
+    ? {
+        apiKey: env.BREVO_API_KEY,
+        fromEmail: env.MAIL_FROM,
+        fromName: env.MAIL_FROM_NAME || env.APP_NAME || 'SecureMERN',
+      }
+    : null,
   smtp: env.SMTP_HOST
     ? {
         host: env.SMTP_HOST,
@@ -55,5 +64,9 @@ const config = {
       }
     : null,
 };
+
+if (config.brevo && !config.brevo.fromEmail) {
+  throw new Error('MAIL_FROM must be set to a Brevo-verified sender address when BREVO_API_KEY is set');
+}
 
 module.exports = config;

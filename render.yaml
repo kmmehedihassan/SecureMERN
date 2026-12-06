@@ -22,5 +22,5 @@ services:
         generateValue: true
       - key: ENCRYPTION_KEY
         generateValue: true # back this up: changing it invalidates every user's 2FA
-      # Optional email (password reset + security alerts): add SMTP_HOST,
-      # SMTP_PORT, SMTP_USER, SMTP_PASS and SMTP_FROM later under Environment.
+      # Optional email (password reset + security alerts). The free plan blocks
+      # SMTP ports, so set BREVO_API_KEY and MAIL_FROM later under Environment.

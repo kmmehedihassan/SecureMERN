@@ -114,7 +114,7 @@ Change your password, move to a new authenticator, regenerate recovery codes, si
 | 📈 **Activity timeline** | A 14-day stacked chart and a filterable attempt log showing device and IP. |
 | 💻 **Device management** | See where you're signed in, then sign out one device or every other device. Takes effect immediately. |
 | 📱 **Safe authenticator switch** | The old authenticator keeps working until the new one is confirmed, so you can't lock yourself out. |
-| ✉️ **Email alerts** *(with SMTP)* | Sign-in from a new IP, password change, authenticator change, recovery-code use, password reset links. |
+| ✉️ **Email alerts** *(with Brevo or SMTP)* | Sign-in from a new IP, password change, authenticator change, recovery-code use, password reset links. |
 | 🌗 **Light / dark / system theme** | Remembered per browser and applied before the first paint, so there's no flash of the wrong theme. |
 | ♿ **Accessible** | Skip link, labelled inputs, `aria-live` toasts, keyboard-friendly dialogs and tabs, and reduced-motion support. |
 
@@ -199,7 +199,13 @@ Each push to `main` redeploys automatically.
 
 #### Optional: email (password reset and security alerts)
 
-Under **Environment**, add `SMTP_HOST`, `SMTP_PORT` (usually `587`), `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM`, then save. The service restarts automatically. Free options include [Brevo](https://www.brevo.com) (300 emails a day) or a [Gmail app password](https://support.google.com/accounts/answer/185833) (`smtp.gmail.com`). The **Forgot password?** link appears once email is configured.
+Render's free plan [blocks outbound SMTP ports](https://render.com/changelog/free-web-services-will-no-longer-allow-outbound-traffic-to-smtp-ports), so the app sends mail over [Brevo](https://www.brevo.com)'s HTTPS API instead (free, 300 emails a day, no card or domain needed):
+
+1. Sign up at Brevo. Under **Senders, Domains & Dedicated IPs → Senders**, add and verify the address you'll send from (a Gmail address is fine).
+2. Under **SMTP & API → API Keys**, create an API key (starts with `xkeysib-`).
+3. In Render → **Environment**, add `BREVO_API_KEY` (the key) and `MAIL_FROM` (the verified address), then save. The service restarts automatically.
+
+The **Forgot password?** link appears once email is configured. On hosts that allow SMTP you can set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM` instead; Brevo wins if both are set.
 
 #### Other free hosts
 
@@ -225,7 +231,7 @@ npm run dev:server    # API on http://localhost:5002
 npm run dev:client    # UI on http://localhost:5173 (proxies /api to the server)
 ```
 
-In development, unset secrets are replaced with random values, so sessions reset when the server restarts. Without SMTP, emails (including password-reset links) are printed to the server console.
+In development, unset secrets are replaced with random values, so sessions reset when the server restarts. Without an email provider, emails (including password-reset links) are printed to the server console.
 
 To try the production build locally, run `npm run build`, then start with `NODE_ENV=production JWT_SECRET=<32+ chars> ENCRYPTION_KEY=<32+ chars> npm start` and open <http://localhost:5002>.
 
@@ -304,7 +310,7 @@ Dockerfile              portable single-image deployment
 
 - An earlier version of this repository committed `server/.env` containing real secrets. Treat those values as compromised and never reuse them. Git history still contains them; rewrite it (for example with `git filter-repo`) if the repository is public.
 - Registration returns `409` for an existing email, a small enumeration risk accepted for clearer UX. Sign-in, password reset and response timing don't reveal whether an account exists.
-- Like most major providers, step 2 of sign-in only happens after a correct password, so a wrong code tells an attacker the password was right. Lockout and rate limits bound the impact, and the attempt is logged on the dashboard and emailed to the user (if SMTP is set).
+- Like most major providers, step 2 of sign-in only happens after a correct password, so a wrong code tells an attacker the password was right. Lockout and rate limits bound the impact, and the attempt is logged on the dashboard and emailed to the user (if email is configured).
 - If you host the client on a different domain from the API, set `CORS_ORIGINS` to that origin and `COOKIE_SAMESITE=none` (HTTPS required). The single-origin default is safer.
 
 ## License
