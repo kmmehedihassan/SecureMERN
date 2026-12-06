@@ -156,7 +156,7 @@ Hosting costs **$0** and no credit card is needed. The app runs as **one web ser
 ### Step 1 · Create the free database (MongoDB Atlas)
 
 1. Sign up at <https://www.mongodb.com/cloud/atlas/register> (Google sign-in works).
-2. Create a cluster and choose the **Free** (M0) tier. Any region works; picking one close to your Render region (for example Oregon or Frankfurt) is slightly faster.
+2. Create a cluster and choose the **Free** (M0) tier, provider **AWS**, region **Singapore (ap-southeast-1)**. The app runs in Render's Singapore region, so keeping them together keeps sign-in fast. Mumbai also works well. Untick **Preload sample dataset**: it fills most of the 512 MB free storage.
 3. When asked to **create a database user**, choose a username and click **Autogenerate Secure Password**. Copy the password somewhere safe.
 4. Under **Network Access → Add IP Address**, choose **Allow access from anywhere** (`0.0.0.0/0`) and confirm. Render's free tier has no fixed IP address; the database is still protected by your username and password.
 5. Click **Connect → Drivers** and copy the connection string. Replace `<db_password>` with your password, and add the database name `securemern` after `.net/`:

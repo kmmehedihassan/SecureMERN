@@ -6,6 +6,7 @@ services:
     name: securemern
     runtime: node
     plan: free
+    region: singapore # keep close to the database (Atlas AWS Singapore / Mumbai)
     buildCommand: npm run build
     startCommand: npm start
     healthCheckPath: /api/health
