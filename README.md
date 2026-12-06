@@ -16,6 +16,9 @@ brute-force protection and a security dashboard. It deploys free on Render with 
 ![MongoDB](https://img.shields.io/badge/mongodb-8-47A248?logo=mongodb&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+**[🌐 Live demo: securemern.onrender.com](https://securemern.onrender.com)**<br />
+<sub>Hosted on Render's free plan. The first visit after a quiet spell can take 30 to 50 seconds while it wakes up.</sub>
+
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/kmmehedihassan/SecureMERN)
 
 <img src="docs/screenshots/05-dashboard.png" alt="SecureMERN dashboard showing security score, sign-in activity chart, recent attempts and signed-in devices" width="900" />
